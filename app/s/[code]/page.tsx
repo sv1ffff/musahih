@@ -17,24 +17,59 @@ type Row = {
 const AR = '٠١٢٣٤٥٦٧٨٩';
 const toAr = (v: number | string) => String(v).replace(/[0-9]/g, (d) => AR[Number(d)]);
 
-async function load(code: string): Promise<Row | null> {
+type CacheStore = {
+  match: (request: string) => Promise<Response | undefined>;
+  put: (request: string, response: Response) => Promise<void>;
+};
+
+type Loaded = { row: Row | null; failed: boolean };
+
+// A shared link should not read the database on every view: the free D1 tier
+// caps row reads per day. Cached at the edge for a day, and a database failure
+// renders a short notice instead of a server error.
+async function load(code: string): Promise<Loaded> {
+  const store = (globalThis as { caches?: { default?: CacheStore } }).caches?.default;
+  const cacheUrl = `https://musahih.saiff.cyou/__cache/s/${encodeURIComponent(code)}`;
+
+  if (store) {
+    try {
+      const hit = await store.match(cacheUrl);
+      if (hit) return { row: ((await hit.json()) as Row | null) ?? null, failed: false };
+    } catch {
+      /* cache miss */
+    }
+  }
+
   try {
     const { env } = getRequestContext();
     const db = (env as { DB?: D1Database }).DB;
-    if (!db) return null;
+    if (!db) return { row: null, failed: true };
     const row = await db
       .prepare('SELECT original, corrected, score, edits, created_at FROM checks WHERE code = ?')
       .bind(code)
       .first();
-    return (row as Row | null) ?? null;
+    const value = (row as Row | null) ?? null;
+    if (store) {
+      try {
+        await store.put(
+          cacheUrl,
+          new Response(JSON.stringify(value), {
+            headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=86400' },
+          }),
+        );
+      } catch {
+        /* storing is best effort */
+      }
+    }
+    return { row: value, failed: false };
   } catch {
-    return null;
+    return { row: null, failed: true };
   }
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ code: string }> }): Promise<Metadata> {
   const { code } = await params;
-  const row = await load(code);
+  const { row } = await load(code);
   if (!row) return { title: 'تصحيح مش موجود' };
   return {
     title: `تصحيح محفوظ — درجة ${toAr(row.score)}/١٠٠`,
@@ -45,7 +80,31 @@ export async function generateMetadata({ params }: { params: Promise<{ code: str
 
 export default async function SharePage({ params }: { params: Promise<{ code: string }> }) {
   const { code } = await params;
-  const row = await load(code);
+  const { row, failed } = await load(code);
+  if (failed) {
+    return (
+      <>
+        <header className="top">
+          <div className="wrap top-in">
+            <Link href="/" className="brand" aria-label="مُصحّح — الصفحة الرئيسية">
+              <span className="brand-word">مُصحّح</span>
+            </Link>
+          </div>
+        </header>
+        <main className="wrap">
+          <section className="result">
+            <p style={{ padding: '24px 0', lineHeight: 1.9 }}>
+              اللينك مش متاح دلوقتي. جرّب تحديث الصفحة بعد شوية، أو صحّح فقرة جديدة من{' '}
+              <Link href="/" style={{ textDecoration: 'underline' }}>
+                الصفحة الرئيسية
+              </Link>
+              .
+            </p>
+          </section>
+        </main>
+      </>
+    );
+  }
   if (!row) notFound();
 
   return (
