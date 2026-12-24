@@ -1,0 +1,34 @@
+{
+  "name": "musahih",
+  "version": "1.0.0",
+  "description": "Arabic paragraph corrector — rule-based corrections with a written reason for each",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "pages:build": "node scripts/sync-assets.mjs && npx @cloudflare/next-on-pages",
+    "pages:dev": "npx wrangler pages dev .vercel/output/static",
+    "deploy": "npm run pages:build && npx wrangler pages deploy .vercel/output/static --project-name musahih",
+    "assets": "node scripts/sync-assets.mjs"
+  },
+  "author": "Saif Fikry",
+  "license": "MIT",
+  "dependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "gsap": "^3.15.1",
+    "next": "15.5.2",
+    "pdfjs-dist": "^6.5.438",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tesseract.js": "^7.0.0"
+  },
+  "devDependencies": {
+    "@cloudflare/next-on-pages": "^1.13.16",
+    "@cloudflare/workers-types": "^4.20260702.1",
+    "puppeteer-core": "^26.3.0",
+    "typescript": "^5.7.3"
+  },
+  "private": true
+}

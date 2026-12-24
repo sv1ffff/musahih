@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://musahih.saiff.cyou/sitemap.xml
